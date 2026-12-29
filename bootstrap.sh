@@ -1,0 +1,56 @@
+#!/bin/bash
+# Railway bootstrap for the 3x-ui + Psiphon (DE/FR) panel.
+# Runs inside a plain Ubuntu container (startCommand of the Railway service).
+set -e
+
+export DEBIAN_FRONTEND=noninteractive
+
+if ! command -v curl >/dev/null 2>&1; then
+  apt-get update -qq
+  apt-get install -y -qq --no-install-recommends curl ca-certificates tar >/dev/null
+fi
+
+RAW="https://raw.githubusercontent.com/theawmirs/xui-psiphon/main"
+XUI_VERSION="${XUI_VERSION:-v3.13.0}"
+
+mkdir -p /opt/psiphon/DE /opt/psiphon/FR /etc/x-ui
+
+# --- 3x-ui binary (release tarball) -----------------------------------------
+if [ ! -x /opt/x-ui/x-ui ]; then
+  echo "[bootstrap] downloading x-ui ${XUI_VERSION}"
+  curl -fsSL -o /tmp/x-ui.tgz "https://github.com/MHSanaei/3x-ui/releases/download/${XUI_VERSION}/x-ui-linux-amd64.tar.gz"
+  tar -xzf /tmp/x-ui.tgz -C /opt
+  rm -f /tmp/x-ui.tgz
+fi
+
+# --- Psiphon (glibc build; the base image is Ubuntu so no gcompat needed) ---
+if [ ! -x /opt/psiphon/psiphon ]; then
+  echo "[bootstrap] downloading psiphon"
+  curl -fsSL -o /opt/psiphon/psiphon "$RAW/psiphon-x86_64"
+  chmod +x /opt/psiphon/psiphon
+fi
+curl -fsSL -o /opt/psiphon/DE/psiphon.config "$RAW/psiphon-DE.config"
+curl -fsSL -o /opt/psiphon/FR/psiphon.config "$RAW/psiphon-FR.config"
+
+# --- panel credentials / base path from env (idempotent) --------------------
+SET_ARGS=()
+if [ -n "$XUI_USERNAME" ]; then SET_ARGS+=(-username "$XUI_USERNAME"); fi
+if [ -n "$XUI_PASSWORD" ]; then SET_ARGS+=(-password "$XUI_PASSWORD"); fi
+if [ -n "$XUI_WEB_BASE_PATH" ]; then SET_ARGS+=(-webBasePath "$XUI_WEB_BASE_PATH"); fi
+if [ ${#SET_ARGS[@]} -gt 0 ]; then
+  /opt/x-ui/x-ui setting "${SET_ARGS[@]}" >/dev/null 2>&1 || true
+fi
+
+# --- supervised Psiphon exits (DE:1086, FR:1087) ----------------------------
+for cc in DE FR; do
+  (
+    while true; do
+      cd "/opt/psiphon/$cc" || exit 0
+      /opt/psiphon/psiphon -config "/opt/psiphon/$cc/psiphon.config" 2>&1
+      sleep 5
+    done
+  ) &
+done
+
+cd /opt/x-ui
+exec ./x-ui
