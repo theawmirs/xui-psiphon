@@ -41,6 +41,25 @@ if [ ${#SET_ARGS[@]} -gt 0 ]; then
   /opt/x-ui/x-ui setting "${SET_ARGS[@]}" >/dev/null 2>&1 || true
 fi
 
+# --- Railway TCP proxy bridges -------------------------------------------------
+# A Railway TCP proxy maps  <external proxyPort>  ->  <applicationPort in container>.
+# We keep the 3x-ui inbounds on the *external* port (so the panel links are correct),
+# listen on the applicationPort and bridge it to 127.0.0.1:<external>.
+if [ -n "$TCP_BRIDGES" ]; then
+  if ! command -v socat >/dev/null 2>&1; then
+    apt-get install -y -qq --no-install-recommends socat >/dev/null
+  fi
+  for pair in $TCP_BRIDGES; do
+    app="${pair%%:*}"; ext="${pair##*:}"
+    (
+      while true; do
+        socat TCP-LISTEN:"$app",fork,reuseaddr TCP:127.0.0.1:"$ext"
+        sleep 2
+      done
+    ) &
+  done
+fi
+
 # --- supervised Psiphon exits (DE:1086, FR:1087) ----------------------------
 for cc in DE FR; do
   (
