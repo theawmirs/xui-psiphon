@@ -54,6 +54,21 @@ if [ -n "$SUB_MERGE_PORT" ]; then
   ( python3 /opt/submerge.py ) &
 fi
 
+# --- Tor (optional, ENABLE_TOR=1) -------------------------------------------
+if [ "$ENABLE_TOR" = "1" ]; then
+  if ! command -v tor >/dev/null 2>&1; then
+    echo "[bootstrap] installing tor"
+    apt-get install -y -qq --no-install-recommends tor >/dev/null
+  fi
+  mkdir -p /var/log/tor
+  cat > /etc/tor/torrc <<'TORRC'
+SocksPort 127.0.0.1:9050
+SocksPolicy accept 127.0.0.1
+Log notice file /var/log/tor/notices.log
+TORRC
+  ( while true; do tor -f /etc/tor/torrc 2>&1; sleep 5; done ) &
+fi
+
 # --- Railway TCP proxy bridges -------------------------------------------------
 # A Railway TCP proxy maps  <external proxyPort>  ->  <applicationPort in container>.
 # We keep the 3x-ui inbounds on the *external* port (so the panel links are correct),
