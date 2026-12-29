@@ -13,7 +13,9 @@ fi
 RAW="https://raw.githubusercontent.com/theawmirs/xui-psiphon/main"
 XUI_VERSION="${XUI_VERSION:-v3.13.0}"
 
-mkdir -p /opt/psiphon/DE /opt/psiphon/FR /etc/x-ui
+REGIONS="${PSIPHON_REGIONS:-DE FR}"
+mkdir -p /etc/x-ui
+for cc in $REGIONS; do mkdir -p "/opt/psiphon/$cc"; done
 
 # --- 3x-ui binary (release tarball) -----------------------------------------
 if [ ! -x /opt/x-ui/x-ui ]; then
@@ -29,8 +31,9 @@ if [ ! -x /opt/psiphon/psiphon ]; then
   curl -fsSL -o /opt/psiphon/psiphon "$RAW/psiphon-x86_64"
   chmod +x /opt/psiphon/psiphon
 fi
-curl -fsSL -o /opt/psiphon/DE/psiphon.config "$RAW/psiphon-DE.config"
-curl -fsSL -o /opt/psiphon/FR/psiphon.config "$RAW/psiphon-FR.config"
+for cc in $REGIONS; do
+  curl -fsSL -o "/opt/psiphon/$cc/psiphon.config" "$RAW/psiphon-$cc.config"
+done
 
 # --- panel credentials / base path from env (idempotent) --------------------
 SET_ARGS=()
@@ -61,7 +64,7 @@ if [ -n "$TCP_BRIDGES" ]; then
 fi
 
 # --- supervised Psiphon exits (DE:1086, FR:1087) ----------------------------
-for cc in DE FR; do
+for cc in $REGIONS; do
   (
     while true; do
       cd "/opt/psiphon/$cc" || exit 0
