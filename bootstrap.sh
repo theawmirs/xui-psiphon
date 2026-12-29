@@ -44,6 +44,16 @@ if [ ${#SET_ARGS[@]} -gt 0 ]; then
   /opt/x-ui/x-ui setting "${SET_ARGS[@]}" >/dev/null 2>&1 || true
 fi
 
+# --- merged subscription server (one URL for every client) -------------------
+if [ -n "$SUB_MERGE_PORT" ]; then
+  if ! command -v python3 >/dev/null 2>&1; then
+    echo "[bootstrap] installing python3 for the sub merger"
+    apt-get install -y -qq --no-install-recommends python3 >/dev/null
+  fi
+  curl -fsSL -o /opt/submerge.py "$RAW/submerge.py"
+  ( python3 /opt/submerge.py ) &
+fi
+
 # --- Railway TCP proxy bridges -------------------------------------------------
 # A Railway TCP proxy maps  <external proxyPort>  ->  <applicationPort in container>.
 # We keep the 3x-ui inbounds on the *external* port (so the panel links are correct),
